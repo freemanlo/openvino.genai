@@ -6,7 +6,7 @@
 #include "read_prompt_from_file.h"
 
 int main(int argc, char* argv[]) try {
-    cxxopts::Options options("benchmark_vanilla_genai", "Help command");
+    cxxopts::Options options("benchmark_genai", "Help command");
 
     options.add_options()
     ("m,model", "Path to model and tokenizers base directory", cxxopts::value<std::string>())
@@ -16,6 +16,7 @@ int main(int argc, char* argv[]) try {
     ("n,num_iter", "Number of iterations", cxxopts::value<size_t>()->default_value(std::to_string(3)))
     ("mt,max_new_tokens", "Maximal number of new tokens", cxxopts::value<size_t>()->default_value(std::to_string(20)))
     ("d,device", "device", cxxopts::value<std::string>()->default_value("CPU"))
+    ("cache_dir", "Cache directory for compiled models", cxxopts::value<std::string>()->default_value(""))
     ("h,help", "Print usage");
 
     cxxopts::ParseResult result;
@@ -50,6 +51,7 @@ int main(int argc, char* argv[]) try {
 
     const std::string models_path = result["model"].as<std::string>();
     std::string device = result["device"].as<std::string>();
+    std::string cache_dir = result["cache_dir"].as<std::string>();
     size_t num_warmup = result["num_warmup"].as<size_t>();
     size_t num_iter = result["num_iter"].as<size_t>();
 
@@ -64,10 +66,24 @@ int main(int argc, char* argv[]) try {
     std::cout << ov::get_openvino_version() << std::endl;
 
     std::unique_ptr<ov::genai::LLMPipeline> pipe;
-    if (device == "NPU")
-        pipe = std::make_unique<ov::genai::LLMPipeline>(models_path, device);
-    else
-        pipe = std::make_unique<ov::genai::LLMPipeline>(models_path, device, ov::genai::scheduler_config(scheduler_config));
+    
+    // Prepare pipeline configuration
+    ov::AnyMap pipeline_config;
+    if (!cache_dir.empty()) {
+      pipeline_config["CACHE_DIR"] = cache_dir;
+        std::cout << "Using CACHE_DIR: " << cache_dir << std::endl;
+    }
+    
+    if (device == "NPU") {
+        pipe = std::make_unique<ov::genai::LLMPipeline>(models_path, device, pipeline_config);
+    } else {
+        // Combine scheduler config with cache_dir
+        //ov::AnyMap config = ov::genai::scheduler_config(scheduler_config);
+    /*    if (!cache_dir.empty()) {
+            config["CACHE_DIR"] = cache_dir;
+        }*/
+        pipe = std::make_unique<ov::genai::LLMPipeline>(models_path, device, pipeline_config);
+    }
 
     auto input_data = pipe->get_tokenizer().encode(prompt);
     size_t prompt_token_size = input_data.input_ids.get_shape()[1];
@@ -85,7 +101,7 @@ int main(int argc, char* argv[]) try {
 
     std::cout << std::fixed << std::setprecision(2);
     std::cout << "Output token size:" << res.perf_metrics.get_num_generated_tokens() << std::endl;
-    std::cout << "Load time: " << metrics.get_load_time() << " ms" << std::endl;
+    std::cout << "LLM Load time: " << metrics.get_load_time() << " ms" << std::endl;
     std::cout << "Generate time: " << metrics.get_generate_duration().mean << " ± " << metrics.get_generate_duration().std << " ms" << std::endl;
     std::cout << "Tokenization time: " << metrics.get_tokenization_duration().mean << " ± " << metrics.get_tokenization_duration().std << " ms" << std::endl;
     std::cout << "Detokenization time: " << metrics.get_detokenization_duration().mean << " ± " << metrics.get_detokenization_duration().std << " ms" << std::endl;

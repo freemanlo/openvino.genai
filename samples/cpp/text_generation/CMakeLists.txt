@@ -57,3 +57,15 @@ install(TARGETS benchmark_genai
         RUNTIME DESTINATION samples_bin/
         COMPONENT samples_bin
         EXCLUDE_FROM_ALL)
+
+# benchmark_genai_chat
+add_executable(benchmark_genai_chat benchmark_genai_chat.cpp read_prompt_from_file.cpp)
+target_link_libraries(benchmark_genai_chat PRIVATE openvino::genai cxxopts::cxxopts)
+set_target_properties(benchmark_genai_chat PROPERTIES
+    # Ensure out of box LC_RPATH on macOS with SIP
+    INSTALL_RPATH_USE_LINK_PATH ON)
+
+install(TARGETS benchmark_genai_chat
+        RUNTIME DESTINATION samples_bin/
+        COMPONENT samples_bin
+        EXCLUDE_FROM_ALL)
