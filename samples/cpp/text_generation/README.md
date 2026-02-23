@@ -184,6 +184,7 @@ For more information how performance metrics are calculated please follow [perfo
 - `--mt, --max_new_tokens` (default: `20`): Maximal number of new tokens.
 - `-n, --num_iter` (default: `3`): Number of iterations.
 - `-d, --device` (default: `"CPU"`): Device to run the model on.
+- `--cache_dir` Cache directory for compiled models.
 
 ### 10. Structured Output Sample (`structured_output_sample`)
 - **Description:**  
